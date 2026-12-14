@@ -1,0 +1,98 @@
+---
+// Login for Vanessa's orders page. Works without JavaScript too (plain form post).
+// Ported from Shot by Gabe's studio login.
+import { Image } from 'astro:assets';
+import Private from '../../layouts/Private.astro';
+import logo from '../../assets/img/logo.png';
+---
+
+<Private title="Orders · Love & Flour">
+  <main class="login">
+    <form class="login__box" method="POST" action="/api/orders/login" data-login>
+      <Image src={logo} alt="Love & Flour Bakery" width={96} height={96} class="login__logo" />
+      <h1 class="login__title">Orders</h1>
+
+      <label class="login__field">
+        <span>Password</span>
+        <span class="pw">
+          <input type="password" name="password" autocomplete="current-password" required autofocus maxlength="256" data-pw />
+          <button type="button" class="pw__toggle" data-toggle aria-pressed="false">Show</button>
+        </span>
+      </label>
+
+      <p class="login__err" role="alert" data-err hidden></p>
+
+      <button class="login__btn" type="submit" data-submit><span data-label>Log in</span></button>
+      <p class="login__foot">Private. For the Love &amp; Flour team only.</p>
+    </form>
+  </main>
+</Private>
+
+<style>
+  .login { min-height: 100svh; display: grid; place-items: center; padding: 2rem 1.25rem; }
+  .login__box { width: min(100%, 380px); display: grid; gap: 1.25rem; justify-items: stretch; }
+  .login__logo { width: 84px; height: 84px; justify-self: center; }
+  .login__title {
+    font-family: var(--font-display); font-weight: 700; font-size: var(--step-3); letter-spacing: -0.02em;
+    text-align: center; margin: 0 0 0.5rem;
+  }
+  .login__field { display: grid; gap: 0.4rem; font-family: var(--font-display); font-size: 0.9rem; font-weight: 600; color: var(--ink-soft); }
+  .pw { display: flex; align-items: center; background: #fff; border: 1.5px solid var(--hairline); border-radius: 12px; padding: 0 0.4rem 0 0.9rem; }
+  .pw:focus-within { border-color: var(--ink); }
+  .pw input { flex: 1; min-width: 0; min-height: 54px; border: 0; background: transparent; font-size: 1.15rem; outline: none; }
+  .pw__toggle { border: 0; background: none; padding: 0.6rem; color: var(--ink-soft); font-family: var(--font-display); font-size: 0.9rem; font-weight: 600; cursor: pointer; }
+  .login__err { margin: -0.4rem 0 0; color: var(--brand-red); font-weight: 600; }
+  .login__btn {
+    min-height: 54px; border: 0; border-radius: 12px; background: var(--ink); color: #fff;
+    font-family: var(--font-display); font-weight: 700; font-size: 1.05rem; cursor: pointer;
+  }
+  .login__btn:disabled { opacity: 0.7; cursor: progress; }
+  .login__foot { margin: 0; text-align: center; font-size: 0.9rem; color: var(--ink-faint); }
+</style>
+
+<script>
+  const form = document.querySelector<HTMLFormElement>('[data-login]')!;
+  const pw = form.querySelector<HTMLInputElement>('[data-pw]')!;
+  const err = form.querySelector<HTMLElement>('[data-err]')!;
+  const btn = form.querySelector<HTMLButtonElement>('[data-submit]')!;
+  const label = form.querySelector<HTMLElement>('[data-label]')!;
+  const toggle = form.querySelector<HTMLButtonElement>('[data-toggle]')!;
+
+  const show = (msg: string) => { err.textContent = msg; err.hidden = false; };
+
+  // messages for the no-JavaScript path
+  const e = new URLSearchParams(location.search).get('e');
+  if (e === 'locked') show('Too many tries. Wait 15 minutes and try again.');
+  else if (e === 'wrong') show("That password isn't right.");
+
+  toggle.addEventListener('click', () => {
+    const visible = pw.type === 'text';
+    pw.type = visible ? 'password' : 'text';
+    toggle.textContent = visible ? 'Show' : 'Hide';
+    toggle.setAttribute('aria-pressed', String(!visible));
+    pw.focus();
+  });
+
+  form.addEventListener('submit', async (ev) => {
+    ev.preventDefault();
+    if (!pw.value) return show('Enter the password.');
+    err.hidden = true;
+    btn.disabled = true;
+    label.textContent = 'Checking…';
+    try {
+      const res = await fetch('/api/orders/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ password: pw.value }),
+      });
+      if (res.ok) { location.replace('/orders/'); return; }
+      const data = await res.json().catch(() => ({}));
+      show(data.error || 'Something went wrong. Try again.');
+      pw.select();
+    } catch {
+      show('No connection. Check your internet and try again.');
+    }
+    btn.disabled = false;
+    label.textContent = 'Log in';
+  });
+</script>

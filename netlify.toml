@@ -23,3 +23,15 @@
   from = "/about-me"
   to = "/about"
   status = 301
+
+# Vanessa's private orders page: never cached, never framed, never indexed.
+# (The orders-guard edge function also sets these, and sends anyone without a
+# session to the login page.)
+[[headers]]
+  for = "/orders/*"
+  [headers.values]
+    Cache-Control = "no-store"
+    X-Robots-Tag = "noindex, nofollow"
+    X-Frame-Options = "DENY"
+    Content-Security-Policy = "frame-ancestors 'none'"
+    Referrer-Policy = "same-origin"

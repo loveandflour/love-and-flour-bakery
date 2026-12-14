@@ -4,9 +4,25 @@
     {
       "name": "lnf-dev",
       "runtimeExecutable": "npm",
-      "runtimeArgs": ["run", "dev"],
+      "runtimeArgs": [
+        "run",
+        "dev"
+      ],
       "port": 4321,
       "autoPort": true
+    },
+    {
+      "name": "lnf-netlify",
+      "runtimeExecutable": "npx",
+      "runtimeArgs": [
+        "--yes",
+        "netlify-cli@latest",
+        "dev",
+        "--offline",
+        "--port",
+        "8888"
+      ],
+      "port": 8888
     }
   ]
 }

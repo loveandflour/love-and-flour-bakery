@@ -1,0 +1,405 @@
+---
+// Vanessa's private orders page: every cake order and contact message from the
+// site, with status and notes. The third way an order reaches her, after the
+// email and the Pushover alert, and the only one that doesn't depend on a
+// message arriving. Private: the orders-guard edge function sends anyone
+// without a session to the login page, and every API call checks again.
+import { Image } from 'astro:assets';
+import Private from '../../layouts/Private.astro';
+import logo from '../../assets/img/logo.png';
+---
+
+<Private title="Orders · Love & Flour">
+  <header class="top">
+    <div class="top__in">
+      <Image src={logo} alt="" width={44} height={44} class="top__logo" />
+      <h1 class="top__h">Orders</h1>
+      <button class="top__refresh" type="button" data-refresh aria-label="Refresh">Refresh</button>
+    </div>
+    <nav class="tabs" aria-label="Orders or messages">
+      <button type="button" class="tab" data-tab="cake" aria-pressed="true">Cake orders <span data-count="cake"></span></button>
+      <button type="button" class="tab" data-tab="message" aria-pressed="false">Messages <span data-count="message"></span></button>
+    </nav>
+  </header>
+
+  <main class="main">
+    <div class="filters" data-filters></div>
+    <label class="search">
+      <span class="visually-hidden">Search by name or phone</span>
+      <input type="search" placeholder="Search name or phone" data-search autocomplete="off" />
+    </label>
+    <p class="status-line" role="status" data-status>Loading…</p>
+    <ol class="list" data-list></ol>
+
+    <section class="tools" aria-label="Tools">
+      <h2 class="tools__h">Tools</h2>
+      <a class="tools__btn" href="/api/orders.csv?kind=cake" download>Download cake orders (CSV)</a>
+      <a class="tools__btn" href="/api/orders.csv?kind=message" download>Download messages (CSV)</a>
+      <label class="tools__btn">
+        Import a Netlify export (CSV)
+        <input type="file" accept=".csv,text/csv" data-import hidden />
+      </label>
+      <button class="tools__btn tools__btn--quiet" type="button" data-logout>Log out</button>
+      <p class="tools__note">
+        New orders also go to shop@bakeryloveflour.com and to the Pushover app. If one is ever
+        missing here, export it in Netlify (Forms → cake-order → Download as CSV) and import it.
+      </p>
+    </section>
+  </main>
+
+  <div class="toast" role="status" aria-live="polite" data-toast hidden></div>
+</Private>
+
+<style>
+  .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+  .top { position: sticky; top: 0; z-index: 5; background: var(--ground); border-bottom: 1px solid var(--hairline); padding-top: env(safe-area-inset-top, 0px); }
+  .top__in { max-width: 760px; margin: 0 auto; display: flex; align-items: center; gap: 0.7rem; padding: 0.7rem 1rem 0.4rem; }
+  .top__logo { width: 40px; height: 40px; }
+  .top__h { font-family: var(--font-display); font-weight: 700; font-size: 1.4rem; letter-spacing: -0.02em; margin: 0; flex: 1; }
+  .top__refresh { border: 1px solid var(--hairline); background: #fff; border-radius: 999px; padding: 0.4rem 0.9rem; font-family: var(--font-display); font-size: 0.85rem; font-weight: 600; cursor: pointer; }
+  .tabs { max-width: 760px; margin: 0 auto; display: flex; gap: 0.25rem; padding: 0 1rem; }
+  .tab {
+    flex: 1; border: 0; background: none; padding: 0.7rem 0.25rem; cursor: pointer; color: var(--ink-soft);
+    font-family: var(--font-display); font-weight: 650; font-size: 0.98rem; border-bottom: 3px solid transparent;
+  }
+  .tab[aria-pressed='true'] { color: var(--ink); border-bottom-color: var(--ink); }
+  .tab span:not(:empty) { display: inline-block; min-width: 1.4em; padding: 0 0.4em; margin-left: 0.2em; border-radius: 999px; background: var(--brand-red); color: #fff; font-size: 0.75rem; line-height: 1.5; }
+
+  .main { max-width: 760px; margin: 0 auto; padding: 1rem 1rem 3rem; }
+  .filters { display: flex; gap: 0.45rem; overflow-x: auto; padding-bottom: 0.2rem; scrollbar-width: none; }
+  .filters :global(button) {
+    flex: none; border: 1.5px solid var(--hairline); background: #fff; border-radius: 999px; padding: 0.45rem 0.9rem; cursor: pointer;
+    font-family: var(--font-display); font-weight: 600; font-size: 0.9rem; color: var(--ink-soft);
+  }
+  .filters :global(button[aria-pressed='true']) { background: var(--ink); border-color: var(--ink); color: #fff; }
+  .search { display: block; margin: 0.8rem 0 0.4rem; }
+  .search input { width: 100%; min-height: 44px; border: 1.5px solid var(--hairline); border-radius: 12px; background: #fff; padding: 0 0.9rem; font-size: 1rem; }
+  .status-line { color: var(--ink-faint); font-size: 0.95rem; margin: 0.6rem 0; }
+  .list { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.9rem; }
+
+  .tools { margin-top: 3rem; padding-top: 1.25rem; border-top: 1px solid var(--hairline); display: grid; gap: 0.6rem; }
+  .tools__h { font-family: var(--font-display); font-size: 1rem; margin: 0; color: var(--ink-soft); }
+  .tools__btn {
+    display: block; text-align: center; border: 1.5px solid var(--hairline); background: #fff; border-radius: 12px; padding: 0.8rem;
+    font-family: var(--font-display); font-weight: 600; font-size: 0.95rem; color: var(--ink); text-decoration: none; cursor: pointer;
+  }
+  .tools__btn--quiet { background: none; }
+  .tools__note { font-size: 0.9rem; color: var(--ink-faint); margin: 0.4rem 0 0; }
+
+  .toast {
+    position: fixed; left: 50%; bottom: calc(1rem + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); z-index: 10;
+    background: var(--ink); color: #fff; padding: 0.7rem 1.1rem; border-radius: 12px; font-family: var(--font-display); font-size: 0.95rem;
+    max-width: calc(100vw - 2rem); box-shadow: 0 8px 24px rgba(36, 22, 17, 0.25);
+  }
+
+  /* cards are built by the script below */
+  .list :global(.card) { background: #fff; border: 1px solid var(--hairline); border-radius: 16px; padding: 1rem 1rem 0.9rem; display: grid; gap: 0.6rem; }
+  .list :global(.card--today) { border: 2px solid var(--brand-red); }
+  .list :global(.card--closed) { opacity: 0.72; }
+  .list :global(.card__when) { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.4rem 0.6rem; font-family: var(--font-display); }
+  .list :global(.card__date) { font-weight: 750; font-size: 1.1rem; }
+  .list :global(.card__today) { background: var(--brand-red); color: #fff; border-radius: 6px; padding: 0.05rem 0.45rem; font-size: 0.8rem; font-weight: 700; }
+  .list :global(.card__time) { color: var(--ink-soft); font-weight: 600; }
+  .list :global(.badge) { margin-left: auto; border-radius: 999px; padding: 0.15rem 0.6rem; font-size: 0.78rem; font-weight: 700; background: var(--blush-wash); color: var(--brand-red-deep); }
+  .list :global(.badge--called) { background: #FFF2D6; color: #7A4A00; }
+  .list :global(.badge--confirmed), .list :global(.badge--replied) { background: #E3F4E4; color: #1E5B26; }
+  .list :global(.badge--done), .list :global(.badge--cancelled) { background: var(--ground-deep); color: var(--ink-soft); }
+  .list :global(.card__name) { font-family: var(--font-display); font-weight: 700; font-size: 1.2rem; margin: 0; }
+  .list :global(.card__contact) { margin: -0.4rem 0 0; color: var(--ink-soft); font-size: 0.95rem; overflow-wrap: anywhere; }
+  .list :global(.card__cake) { margin: 0; font-size: 1.05rem; }
+  .list :global(.card__est) { color: var(--ink-soft); }
+  .list :global(.card__writing) { margin: 0; font-style: italic; }
+  .list :global(.card__body) { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--ink); }
+  .list :global(.card__label) { font-family: var(--font-display); font-size: 0.75rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink-faint); display: block; }
+  .list :global(.card__photos) { display: flex; gap: 0.5rem; flex-wrap: wrap; }
+  .list :global(.card__photos a) { display: block; width: 88px; height: 88px; border-radius: 10px; overflow: hidden; background: var(--ground-deep); }
+  .list :global(.card__photos img) { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .list :global(.card__photos .nophoto) { display: grid; place-items: center; font-size: 0.75rem; color: var(--ink-faint); text-align: center; padding: 0.3rem; }
+  .list :global(.card__actions) { display: flex; gap: 0.5rem; flex-wrap: wrap; }
+  .list :global(.card__actions a) {
+    flex: 1 1 0; min-width: 5.5rem; text-align: center; padding: 0.65rem 0.5rem; border-radius: 10px; text-decoration: none;
+    background: var(--ink); color: #fff; font-family: var(--font-display); font-weight: 650; font-size: 0.95rem;
+  }
+  .list :global(.card__actions a + a) { background: var(--ground-deep); color: var(--ink); }
+  .list :global(.card__statuses) { display: flex; gap: 0.35rem; flex-wrap: wrap; }
+  .list :global(.card__statuses button) {
+    border: 1.5px solid var(--hairline); background: #fff; border-radius: 999px; padding: 0.35rem 0.75rem; cursor: pointer;
+    font-family: var(--font-display); font-size: 0.85rem; font-weight: 600; color: var(--ink-soft);
+  }
+  .list :global(.card__statuses button[aria-pressed='true']) { background: var(--ink); border-color: var(--ink); color: #fff; }
+  .list :global(.card__notes textarea) { width: 100%; min-height: 3.2rem; border: 1.5px solid var(--hairline); border-radius: 10px; padding: 0.55rem 0.7rem; font-size: 1rem; resize: vertical; background: var(--ground); }
+  .list :global(.card__foot) { display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; font-size: 0.85rem; color: var(--ink-faint); }
+  .list :global(.card__del) { border: 0; background: none; color: var(--ink-faint); text-decoration: underline; cursor: pointer; font-size: 0.85rem; }
+  .list :global(.empty) { text-align: center; color: var(--ink-faint); padding: 2rem 1rem; }
+</style>
+
+<script>
+  type Kind = 'cake' | 'message';
+  interface Photo { name: string; url: string }
+  interface Order { id: string; kind: Kind; createdAt: string; status: string; notes: string; fields: Record<string, string>; photos: Photo[] }
+
+  const STATUSES: Record<Kind, [string, string][]> = {
+    cake: [['new', 'New'], ['called', 'Called'], ['confirmed', 'Confirmed'], ['done', 'Picked up'], ['cancelled', 'Cancelled']],
+    message: [['new', 'New'], ['replied', 'Replied'], ['done', 'Done']],
+  };
+  const FILTERS: Record<Kind, [string, string][]> = {
+    cake: [['upcoming', 'Upcoming'], ['new', 'New'], ['past', 'Past'], ['all', 'All']],
+    message: [['new', 'New'], ['all', 'All']],
+  };
+  const CLOSED = new Set(['done', 'cancelled']);
+  const TZ = 'America/New_York';
+
+  const $ = <T extends Element>(s: string) => document.querySelector<T>(s)!;
+  const list = $<HTMLOListElement>('[data-list]');
+  const statusLine = $<HTMLElement>('[data-status]');
+  const filtersEl = $<HTMLElement>('[data-filters]');
+  const search = $<HTMLInputElement>('[data-search]');
+  const toastEl = $<HTMLElement>('[data-toast]');
+
+  let orders: Order[] = [];
+  let tab: Kind = 'cake';
+  const filter: Record<Kind, string> = { cake: 'upcoming', message: 'new' };
+
+  // ------------------------------------------------------------ helpers
+  function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls?: string, text?: string) {
+    const e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text !== undefined) e.textContent = text; // customer text only ever goes in as text
+    return e;
+  }
+  let toastTimer = 0;
+  function toast(msg: string) {
+    toastEl.textContent = msg; toastEl.hidden = false;
+    clearTimeout(toastTimer); toastTimer = window.setTimeout(() => (toastEl.hidden = true), 3500);
+  }
+  const today = () => new Intl.DateTimeFormat('en-CA', { timeZone: TZ }).format(new Date()); // YYYY-MM-DD
+  function niceDate(ymd: string) {
+    const [y, m, d] = ymd.split('-').map(Number);
+    if (!y) return ymd || 'No date';
+    const dt = new Date(Date.UTC(y, m - 1, d, 12));
+    const thisYear = Number(today().slice(0, 4));
+    return dt.toLocaleDateString('en-US', { timeZone: 'UTC', weekday: 'short', month: 'short', day: 'numeric', ...(y !== thisYear ? { year: 'numeric' } : {}) });
+  }
+  const sentAt = (iso: string) => new Date(iso).toLocaleString('en-US', { timeZone: TZ, month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+  const digits = (p = '') => { const d = p.replace(/\D/g, ''); return d.length === 11 && d[0] === '1' ? d.slice(1) : d; };
+  const prettyPhone = (p = '') => { const d = digits(p); return d.length === 10 ? `(${d.slice(0, 3)}) ${d.slice(3, 6)}-${d.slice(6)}` : p; };
+
+  async function api(path: string, init: RequestInit = {}) {
+    const write = init.method && init.method !== 'GET';
+    const res = await fetch(path, { ...init, headers: { ...(init.headers || {}), ...(write ? { 'X-Orders': '1' } : {}) } });
+    if (res.status === 401) { location.replace('/orders/login/'); throw new Error('logged out'); }
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || 'Something went wrong. Try again.');
+    return data;
+  }
+
+  // ------------------------------------------------------------ cake details
+  function cakeName(f: Record<string, string>) {
+    return f.Flavor === 'Something else' ? `Custom: ${f['Custom flavor'] || ''}`.trim() : f.Flavor || 'Cake';
+  }
+  function cakeSize(f: Record<string, string>) {
+    if (f.Shape === 'Round') return `${f['Round size'] || ''} round${f.Height === 'Double height' ? ', double height' : ''}`;
+    if (f.Shape?.startsWith('Sheet')) return f['Sheet size'] || 'Sheet';
+    if (f.Shape === 'Custom shape') return `Custom shape: ${f['Custom shape'] || ''}`;
+    return f.Shape || '';
+  }
+  const estimate = (f: Record<string, string>) => /Estimate: (.+)/.exec(f['Order summary'] || '')?.[1]?.trim() || '';
+
+  // ------------------------------------------------------------ filtering
+  function visible(kind: Kind) {
+    const t = today();
+    const q = search.value.trim().toLowerCase();
+    const qd = q.replace(/\D/g, '');
+    let rows = orders.filter((o) => o.kind === kind);
+    if (q) rows = rows.filter((o) => {
+      const f = o.fields;
+      const name = (f.Name || f.name || '').toLowerCase();
+      return name.includes(q) || (qd.length >= 3 && digits(f.Phone || f.phone).includes(qd));
+    });
+    const need = (o: Order) => o.fields['Date needed'] || '';
+    const f = filter[kind];
+    if (kind === 'cake') {
+      if (f === 'upcoming') return rows.filter((o) => need(o) >= t && !CLOSED.has(o.status)).sort((a, b) => need(a).localeCompare(need(b)) || a.createdAt.localeCompare(b.createdAt));
+      if (f === 'new') return rows.filter((o) => o.status === 'new').sort((a, b) => need(a).localeCompare(need(b)));
+      if (f === 'past') return rows.filter((o) => need(o) < t).sort((a, b) => need(b).localeCompare(need(a)));
+      return rows;
+    }
+    return f === 'new' ? rows.filter((o) => o.status === 'new') : rows;
+  }
+  function counts(kind: Kind) {
+    const keep = filter[kind]; const out: Record<string, number> = {};
+    for (const [k] of FILTERS[kind]) { filter[kind] = k; out[k] = visible(kind).length; }
+    filter[kind] = keep; return out;
+  }
+
+  // ------------------------------------------------------------ render
+  function renderFilters() {
+    filtersEl.replaceChildren();
+    const c = counts(tab);
+    for (const [k, label] of FILTERS[tab]) {
+      const b = el('button', '', `${label} · ${c[k]}`);
+      b.type = 'button'; b.setAttribute('aria-pressed', String(filter[tab] === k));
+      b.addEventListener('click', () => { filter[tab] = k; render(); });
+      filtersEl.append(b);
+    }
+  }
+
+  function renderCounts() {
+    for (const k of ['cake', 'message'] as Kind[]) {
+      const n = orders.filter((o) => o.kind === k && o.status === 'new').length;
+      $<HTMLElement>(`[data-count="${k}"]`).textContent = n ? String(n) : '';
+    }
+  }
+
+  function card(o: Order) {
+    const f = o.fields;
+    const li = el('li', 'card');
+    const t = today();
+    if (o.kind === 'cake' && f['Date needed'] === t && !CLOSED.has(o.status)) li.classList.add('card--today');
+    if (CLOSED.has(o.status)) li.classList.add('card--closed');
+
+    const when = el('div', 'card__when');
+    if (o.kind === 'cake') {
+      when.append(el('span', 'card__date', niceDate(f['Date needed'])));
+      if (f['Date needed'] === t) when.append(el('span', 'card__today', 'TODAY'));
+      if (f['Pickup time']) when.append(el('span', 'card__time', f['Pickup time']));
+    } else when.append(el('span', 'card__time', sentAt(o.createdAt)));
+    const label = STATUSES[o.kind].find(([k]) => k === o.status)?.[1] || o.status;
+    when.append(el('span', `badge badge--${o.status}`, label));
+    li.append(when);
+
+    li.append(el('p', 'card__name', (f.Name || f.name || 'No name').replace(/\s+/g, ' ')));
+    const phone = f.Phone || f.phone, email = f.Email || f.email;
+    const contact = [phone && prettyPhone(phone), email].filter(Boolean).join(' · ');
+    if (contact) li.append(el('p', 'card__contact', contact));
+
+    if (o.kind === 'cake') {
+      const cake = el('p', 'card__cake', `${cakeName(f)} · ${cakeSize(f)}`);
+      const est = estimate(f);
+      if (est) cake.append(el('span', 'card__est', ` · ${est}`));
+      if (f['People to serve']) cake.append(el('span', 'card__est', ` · serves ${f['People to serve']}`));
+      li.append(cake);
+      if (f['Writing on the cake']) li.append(el('p', 'card__writing', `Writing: “${f['Writing on the cake']}”`));
+      for (const [key, title] of [['Decoration ideas', 'Ideas'], ['Decoration details', 'Decoration'], ['Other notes', 'Their note']]) {
+        if (!f[key]) continue;
+        const p = el('p', 'card__body'); p.append(el('span', 'card__label', title), document.createTextNode(f[key])); li.append(p);
+      }
+      if (o.photos.length) {
+        const box = el('div', 'card__photos');
+        o.photos.forEach((ph, n) => {
+          const src = `/api/orders/photo/${encodeURIComponent(o.id)}/${n}`;
+          const a = el('a'); a.href = src; a.target = '_blank'; a.rel = 'noopener';
+          const img = el('img'); img.src = src; img.alt = `Photo ${n + 1} from ${f.Name || 'the customer'}`; img.loading = 'lazy';
+          img.addEventListener('error', () => { a.classList.add('nophoto'); a.replaceChildren(document.createTextNode('Photo in Netlify')); a.removeAttribute('href'); });
+          a.append(img); box.append(a);
+        });
+        li.append(box);
+      }
+    } else if (f.message) li.append(el('p', 'card__body', f.message));
+
+    const actions = el('div', 'card__actions');
+    if (phone) {
+      const call = el('a', '', 'Call'); call.href = `tel:${digits(phone)}`; actions.append(call);
+      const sms = el('a', '', 'Text'); sms.href = `sms:${digits(phone)}`; actions.append(sms);
+    }
+    if (email) { const m = el('a', '', 'Email'); m.href = `mailto:${email}`; actions.append(m); }
+    if (actions.childElementCount) li.append(actions);
+
+    const sts = el('div', 'card__statuses'); sts.setAttribute('role', 'group'); sts.setAttribute('aria-label', 'Status');
+    for (const [k, lab] of STATUSES[o.kind]) {
+      const b = el('button', '', lab); b.type = 'button'; b.setAttribute('aria-pressed', String(o.status === k));
+      b.addEventListener('click', () => update(o, { status: k }));
+      sts.append(b);
+    }
+    li.append(sts);
+
+    const notes = el('label', 'card__notes');
+    notes.append(el('span', 'card__label', 'Your notes'));
+    const ta = el('textarea'); ta.value = o.notes || ''; ta.placeholder = o.kind === 'cake' ? 'e.g. confirmed $45, picking up at 2' : 'e.g. called back, has pan de bono';
+    let timer = 0;
+    ta.addEventListener('input', () => { clearTimeout(timer); timer = window.setTimeout(() => update(o, { notes: ta.value }, false), 800); });
+    notes.append(ta); li.append(notes);
+
+    const foot = el('div', 'card__foot');
+    foot.append(el('span', '', `Sent ${sentAt(o.createdAt)}`));
+    const del = el('button', 'card__del', 'Delete'); del.type = 'button';
+    del.addEventListener('click', () => remove(o));
+    foot.append(del); li.append(foot);
+    return li;
+  }
+
+  function render() {
+    for (const b of document.querySelectorAll<HTMLButtonElement>('[data-tab]')) b.setAttribute('aria-pressed', String(b.dataset.tab === tab));
+    renderCounts(); renderFilters();
+    const rows = visible(tab);
+    list.replaceChildren(...rows.map(card));
+    statusLine.textContent = '';
+    if (!rows.length) {
+      const msg = search.value ? 'Nothing matches that search.'
+        : tab === 'cake' && filter.cake === 'upcoming' ? 'No upcoming cake orders.' : 'Nothing here.';
+      list.append(el('li', 'empty', msg));
+    }
+  }
+
+  // ------------------------------------------------------------ actions
+  async function load(quiet = false) {
+    try {
+      const data = await api('/api/orders');
+      orders = data.orders;
+      // keep focus and typing inside a notes box from being wiped by a refresh
+      if (document.activeElement?.tagName === 'TEXTAREA' && quiet) return;
+      render();
+    } catch (e) {
+      if (!quiet) statusLine.textContent = (e as Error).message;
+    }
+  }
+
+  async function update(o: Order, change: { status?: string; notes?: string }, rerender = true) {
+    try {
+      const { order } = await api(`/api/orders/item/${encodeURIComponent(o.id)}`, {
+        method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(change),
+      });
+      Object.assign(o, order);
+      if (rerender) render(); else toast('Saved');
+    } catch (e) { toast((e as Error).message); }
+  }
+
+  async function remove(o: Order) {
+    const who = o.fields.Name || o.fields.name || 'this';
+    if (!confirm(`Delete ${who}'s ${o.kind === 'cake' ? 'order' : 'message'}? This can't be undone.`)) return;
+    try {
+      await api(`/api/orders/item/${encodeURIComponent(o.id)}`, { method: 'DELETE' });
+      orders = orders.filter((x) => x.id !== o.id); render(); toast('Deleted');
+    } catch (e) { toast((e as Error).message); }
+  }
+
+  for (const b of document.querySelectorAll<HTMLButtonElement>('[data-tab]')) {
+    b.addEventListener('click', () => { tab = b.dataset.tab as Kind; render(); });
+  }
+  search.addEventListener('input', render);
+  $('[data-refresh]').addEventListener('click', async () => { await load(); toast('Up to date'); });
+
+  $<HTMLInputElement>('[data-import]').addEventListener('change', async (ev) => {
+    const input = ev.target as HTMLInputElement;
+    const file = input.files?.[0]; input.value = '';
+    if (!file) return;
+    toast('Importing…');
+    try {
+      const r = await api('/api/orders/import', { method: 'POST', headers: { 'Content-Type': 'text/csv' }, body: await file.text() });
+      toast(`Added ${r.added} ${r.kind === 'cake' ? 'orders' : 'messages'}${r.skipped ? `, ${r.skipped} already here` : ''}.`);
+      await load();
+    } catch (e) { toast((e as Error).message); }
+  });
+
+  $('[data-logout]').addEventListener('click', async () => {
+    await fetch('/api/orders/logout', { method: 'POST' }).catch(() => {});
+    location.replace('/orders/login/');
+  });
+
+  // New orders show up on their own: every minute while the page is open,
+  // and right away when she comes back to it.
+  setInterval(() => document.visibilityState === 'visible' && load(true), 60_000);
+  document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && load(true));
+  load();
+</script>

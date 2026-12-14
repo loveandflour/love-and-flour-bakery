@@ -1,0 +1,34 @@
+---
+// For Vanessa's private orders page: the site's fonts and colours, none of the
+// public nav, footer or search-engine details. Kept out of search results here,
+// by the X-Robots-Tag header (netlify.toml) and by the orders-guard edge function.
+import '@fontsource-variable/archivo';
+import '@fontsource-variable/newsreader';
+import '../styles/tokens.css';
+
+interface Props { title: string }
+const { title } = Astro.props;
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>{title}</title>
+    <meta name="robots" content="noindex, nofollow" />
+    <meta name="referrer" content="same-origin" />
+    <meta name="theme-color" content="#FDF8F4" />
+    <link rel="icon" href="/favicon-32.png" type="image/png" sizes="32x32" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <meta name="apple-mobile-web-app-title" content="L&F Orders" />
+  </head>
+  <body class="private">
+    <slot />
+  </body>
+</html>
+
+<style is:global>
+  body.private { background: var(--ground); color: var(--ink); font-family: var(--font-body); }
+  .private button, .private input, .private textarea, .private select { font: inherit; color: inherit; }
+</style>
